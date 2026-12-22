@@ -1,0 +1,15 @@
+{
+  "name": "bangle-emulator",
+  "version": "0.1.0",
+  "description": "A virtual Bangle.js 2 running the real Espruino firmware: live page, command line and Node.js API for development and automated tests",
+  "type": "module",
+  "main": "index.mjs",
+  "exports": { ".": "./index.mjs" },
+  "bin": { "bangle-emulator": "cli.mjs" },
+  "files": ["index.mjs", "cli.mjs", "lib/"],
+  "scripts": { "test": "node --test" },
+  "engines": { "node": ">=20" },
+  "keywords": ["bangle.js", "espruino", "emulator", "smartwatch", "testing"],
+  "author": "mauronofrio matarrese",
+  "license": "MIT"
+}

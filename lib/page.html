@@ -1,0 +1,125 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>__TITLE__</title>
+<style>
+  :root { --bg: #e9ecef; --ink: #1d2327; --mute: #5f6b73; --line: #c9d0d5; }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 15px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--bg);
+         display: flex; flex-wrap: wrap; gap: 32px; justify-content: center; align-items: flex-start; padding: 32px 16px; }
+  .watch { position: relative; padding: 26px; background: #22272b; border-radius: 46px;
+           box-shadow: inset 0 0 0 2px #3a4147; touch-action: none; user-select: none; }
+  canvas { display: block; width: 352px; height: 352px; image-rendering: pixelated; border-radius: 8px; background: #000; cursor: pointer; }
+  #btn { position: absolute; right: -14px; top: 150px; width: 14px; height: 76px; border: 0; padding: 0;
+         background: #3a4147; border-radius: 0 6px 6px 0; cursor: pointer; }
+  #btn:active, #btn.down { background: #5c666e; right: -10px; }
+  #btn:focus-visible, button:focus-visible { outline: 3px solid #2f7de1; outline-offset: 2px; }
+  .side { width: min(420px, 100%); }
+  h1 { font-size: 20px; margin: 0 0 4px; }
+  p { margin: 0 0 16px; color: var(--mute); }
+  .acts { display: flex; flex-wrap: wrap; gap: 8px; margin-bottom: 16px; }
+  .acts button { font: inherit; padding: 6px 12px; border: 1px solid var(--line); background: #fff; border-radius: 6px; cursor: pointer; }
+  .acts button:hover { border-color: var(--mute); }
+  #log { height: 260px; overflow: auto; margin: 0; padding: 10px; background: #fff; border: 1px solid var(--line);
+         border-radius: 6px; font: 12px/1.4 ui-monospace, Consolas, monospace; white-space: pre-wrap; }
+  #log .err { color: #b3261e; font-weight: 600; }
+  #state { font-size: 13px; color: var(--mute); margin: 8px 0 0; }
+</style>
+</head>
+<body>
+  <div class="watch">
+    <canvas id="scr" width="176" height="176" aria-label="Watch screen"></canvas>
+    <button id="btn" aria-label="Watch button" title="Button"></button>
+  </div>
+  <div class="side">
+    <h1>__TITLE__</h1>
+    <p>The real Bangle.js 2 firmware, running on this computer. Click to tap, drag to swipe; the button is on the right.</p>
+    <div class="acts" id="acts"></div>
+    <pre id="log" aria-live="polite"></pre>
+    <p id="state"></p>
+  </div>
+<script>
+const scr = document.getElementById("scr"), ctx = scr.getContext("2d"), img = ctx.createImageData(176, 176);
+const logEl = document.getElementById("log"), state = document.getElementById("state");
+const post = (p, b) => fetch(p, { method: "POST", body: typeof b == "string" ? b : JSON.stringify(b) });
+
+// Screen: the server answers as soon as it changes
+let hash = "";
+async function loop() {
+  for (;;) {
+    try {
+      const r = await fetch("/screen?h=" + hash);
+      if (r.status == 200) {
+        hash = r.headers.get("X-Hash");
+        const px = new Uint8Array(await r.arrayBuffer());
+        for (let i = 0; i < px.length; i++) {
+          const v = px[i], o = i * 4;
+          img.data[o] = v & 1 ? 255 : 0; img.data[o + 1] = v & 2 ? 255 : 0; img.data[o + 2] = v & 4 ? 255 : 0; img.data[o + 3] = 255;
+        }
+        ctx.putImageData(img, 0, 0);
+      }
+      state.textContent = "";
+    } catch { state.textContent = "The virtual watch server is not answering: is it still running?"; await new Promise(r => setTimeout(r, 2000)); }
+  }
+}
+loop();
+
+// Touches: the same gestures as the Espruino Web IDE page
+let down = false, x0, y0, lx, ly, ax, ay, last = 0;
+const at = e => { const r = scr.getBoundingClientRect(); return [Math.max(0, Math.min(175, Math.round((e.clientX - r.left) * 176 / r.width))), Math.max(0, Math.min(175, Math.round((e.clientY - r.top) * 176 / r.height)))]; };
+scr.addEventListener("pointerdown", e => { scr.setPointerCapture(e.pointerId); down = true; [x0, y0] = [lx, ly] = at(e); ax = ay = 0; post("/touch", { x: lx, y: ly, pressed: 1 }); });
+scr.addEventListener("pointermove", e => {
+  if (!down) return;
+  const [x, y] = at(e); ax += Math.abs(x - lx); ay += Math.abs(y - ly); lx = x; ly = y;
+  if (Date.now() - last > 30) { last = Date.now(); post("/touch", { x, y, pressed: 1 }); }
+});
+scr.addEventListener("pointerup", async e => {
+  if (!down) return; down = false;
+  const [x, y] = at(e), dx = x - x0, dy = y - y0;
+  await post("/touch", { x, y, pressed: 0 });
+  let g = 0;
+  if (ax < 5 && ay < 5) g = 5;
+  else if (Math.abs(dx) > 60 && Math.abs(dy) < 40) g = dx < 0 ? 3 : 4;
+  else if (Math.abs(dy) > 60 && Math.abs(dx) < 40) g = dy < 0 ? 2 : 1;
+  if (g) post("/touch", { x, y, pressed: 0, gesture: g });
+});
+
+// Button: mouse, or space/enter when focused
+const btn = document.getElementById("btn");
+const press = d => { btn.classList.toggle("down", d); post("/button", { down: d }); };
+btn.addEventListener("pointerdown", e => { btn.setPointerCapture(e.pointerId); press(true); });
+btn.addEventListener("pointerup", () => press(false));
+btn.addEventListener("keydown", e => { if ((e.key == " " || e.key == "Enter") && !e.repeat) { e.preventDefault(); press(true); } });
+btn.addEventListener("keyup", e => { if (e.key == " " || e.key == "Enter") press(false); });
+
+// Buttons from bangle-emulator.config.mjs (actions), e.g. fake messages from the phone
+const acts = document.getElementById("acts");
+for (const a of __ACTIONS__) {
+  const b = document.createElement("button");
+  b.textContent = a.label;
+  b.addEventListener("click", () => post("/run", a.js));
+  acts.append(b);
+}
+
+// Console
+let n = 0;
+setInterval(async () => {
+  try {
+    const j = await (await fetch("/log?from=" + n)).json();
+    n = j.next;
+    if (!j.lines.length) return;
+    for (const l of j.lines) {
+      const d = document.createElement("div");
+      d.textContent = l;
+      if (/Uncaught|Error/.test(l)) d.className = "err";
+      logEl.append(d);
+    }
+    while (logEl.childNodes.length > 300) logEl.firstChild.remove();
+    logEl.scrollTop = logEl.scrollHeight;
+  } catch {}
+}, 1000);
+</script>
+</body>
+</html>
