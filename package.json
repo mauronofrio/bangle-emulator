@@ -8,7 +8,7 @@
   "bin": { "bangle-emulator": "cli.mjs" },
   "files": ["index.mjs", "cli.mjs", "lib/"],
   "scripts": { "test": "node --test" },
-  "engines": { "node": ">=20" },
+  "engines": { "node": ">=20.15" },
   "keywords": ["bangle.js", "espruino", "emulator", "smartwatch", "testing"],
   "author": "mauronofrio matarrese",
   "license": "MIT"

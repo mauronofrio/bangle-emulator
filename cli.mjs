@@ -30,7 +30,7 @@ async function config() {
 async function call(path, data) {
   const port = (await config()).port || 8090;
   try {
-    const r = await fetch(`http://127.0.0.1:${port}${path}`, { method: data === undefined ? "GET" : "POST", body: data });
+    const r = await fetch(`http://127.0.0.1:${port}${path}`, { method: data === undefined ? "GET" : "POST", headers: { "X-Bangle-Emulator": "1" }, body: data });
     return r;
   } catch { console.error("The virtual watch is not running: start it with  bangle-emulator serve"); process.exit(1); }
 }
@@ -45,10 +45,13 @@ function errors(j) {
 
 const [cmd, ...args] = process.argv.slice(2);
 switch (cmd) {
-  case "serve": await serve(await config(), { clean: args.includes("--clean") }); break;
+  case "serve": await serve({ ...(await config()), exitOnSignal: true }, { clean: args.includes("--clean") }); break;
   case "push": errors(await json(await call("/push", ""))); console.log("Installed and started"); break;
   case "install": {
     const i = args.indexOf("--run"), run = i >= 0 ? args.splice(i, 2)[1] : undefined;
+    const names = args.map(f => basename(f));
+    const twice = names.find((n, i) => names.indexOf(n) != i);
+    if (twice) { console.error("Two files with the same name: " + twice); process.exit(1); }
     const files = Object.fromEntries(args.map(f => [basename(f), readFileSync(f).toString("base64")]));
     errors(await json(await call("/install", JSON.stringify({ files, run }))));
     console.log("Installed " + Object.keys(files).join(", "));
@@ -58,7 +61,9 @@ switch (cmd) {
   case "run": errors(await json(await call("/run", args.join(" ")))); break;
   case "screenshot": {
     const f = args[0] || "screenshot.png";
-    writeFileSync(f, Buffer.from(await (await call("/screenshot.png")).arrayBuffer()));
+    const r = await call("/screenshot.png");
+    if (!r.ok) { console.error("Screenshot failed: " + (await r.text())); process.exit(1); }
+    writeFileSync(f, Buffer.from(await r.arrayBuffer()));
     console.log("Saved", f);
     break;
   }

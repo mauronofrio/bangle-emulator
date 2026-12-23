@@ -43,7 +43,7 @@
 <script>
 const scr = document.getElementById("scr"), ctx = scr.getContext("2d"), img = ctx.createImageData(176, 176);
 const logEl = document.getElementById("log"), state = document.getElementById("state");
-const post = (p, b) => fetch(p, { method: "POST", body: typeof b == "string" ? b : JSON.stringify(b) });
+const post = (p, b) => fetch(p, { method: "POST", headers: { "X-Bangle-Emulator": "1" }, body: typeof b == "string" ? b : JSON.stringify(b) });
 
 // Screen: the server answers as soon as it changes
 let hash = "";

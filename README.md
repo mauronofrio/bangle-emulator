@@ -14,7 +14,7 @@ It uses the emulator of the [Espruino Web IDE](https://github.com/espruino/Espru
 npm install --save-dev github:mauronofrio/bangle-emulator
 ```
 
-Node.js 20 or newer. The first run downloads the firmware (about 3 MB) from the Espruino Web IDE repository, at the commit pinned in `lib/firmware.mjs`, and checks it with SHA-256. It is kept in your user cache folder (`%LOCALAPPDATA%\bangle-emulator` on Windows, `~/.cache/bangle-emulator` elsewhere; set `BANGLE_EMULATOR_CACHE` to change it).
+Node.js 20.15 or newer. The first run downloads the firmware (about 3 MB) from the Espruino Web IDE repository, at the commit pinned in `lib/firmware.mjs`, and checks it with SHA-256. It is kept in your user cache folder (`%LOCALAPPDATA%\bangle-emulator` on Windows, `~/.cache/bangle-emulator` elsewhere; set `BANGLE_EMULATOR_CACHE` to change it).
 
 ## The virtual watch
 
@@ -23,6 +23,8 @@ npx bangle-emulator serve
 ```
 
 Open http://localhost:8090. The watch keeps running in the background; its flash is saved in `.bangle-emulator/flash.bin` when you stop it, and the next `serve` resumes from there (`serve --clean` starts from scratch).
+
+The server listens only on this computer (127.0.0.1) and accepts commands only from its own page and the command line: requests must come with `Host: localhost:<port>` (or `127.0.0.1`), and commands (POST) with the header `X-Bangle-Emulator: 1`. Other web sites open in your browser cannot drive the watch.
 
 While it runs, from another terminal:
 
